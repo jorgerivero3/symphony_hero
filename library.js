@@ -3,10 +3,11 @@
 export const BASE = 'https://raw.githubusercontent.com/MarkGotham/Hauptstimme/9309b15c44b8e1e8c5ebce5b88173a16f72dd243/data/';
 
 // Recordings chosen by hand. "ref" names a column of real performance timings.
-// "lead" is where to tap along: position in quarters, length of a beat, and how many taps.
+// "at" is the first chord in the video. "pace" (this copy's speed against the timings) means both were
+// measured from the sound, so the recording needs no tapping.
 export const RECORDINGS = {
   61: [
-    { v: 'vvSNPXDzpjo', by: 'New York Philharmonic, Leonard Bernstein', note: 'Album. Timing already mapped, tap eight beats to sync', ref: '723385_tstamp', at: 747.5, end: 1330, lead: { p: 4, beat: 1, taps: 8 } },
+    { v: 'vvSNPXDzpjo', by: 'New York Philharmonic, Leonard Bernstein', note: 'Album. Already synced', ref: '723385_tstamp', at: 748.66, pace: 0.9935 },
     { v: '_Hpkju-9Iv8', by: 'Concertgebouw Orchestra, Iv\u00e1n Fischer', note: 'Concert film. Tap along once to sync', at: 6, end: 571 },
   ],
 };

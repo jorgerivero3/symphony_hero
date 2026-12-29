@@ -18,7 +18,7 @@ export function shapeFromTimings({ head, rows }, ref, reach, graces) {
   const clean = t => { let m = -Infinity; return t.map(v => m = Math.max(v, m + 1e-4)); };
   const sq = head.indexOf('score_qstamp'), skip = keep.map((r, i) => i > 0 && i < keep.length - 1 && !!graces?.has((+r[sq]).toFixed(3)));
   const even = t => reach ? smooth(p, t, reach, skip) : t, one = head.indexOf(ref);
-  if (one >= 0) return { p, t: clean(even(series(one))), raw: clean(series(one)), exact: true };
+  if (one >= 0) return { p, t: clean(even(series(one))), exact: true };
   const all = cols.map(series).map(t => { const a = t[0], L = t.at(-1) - a; return { L, u: t.map(v => (v - a) / L) }; });
   const mid = a => { const s = [...a].sort((x, y) => x - y), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
   const u = p.map((_, i) => mid(all.map(s => s.u[i]))), L = mid(all.map(s => s.L));
@@ -54,10 +54,11 @@ export function shapeFromTempo(bars) {
 }
 
 export class Sync {
-  constructor(shape, length) { this.shape = shape; this.length = length; this.taps = []; this.hint = { start: 0, end: null }; this.build(); }
+  constructor(shape, length) { this.shape = shape; this.length = length; this.taps = []; this.hint = { start: 0, end: null }; this.nudge = 0; this.build(); }
   shapeAt(p) { return at(this.shape.p, this.shape.t, p); }
-  get ready() { return this.taps.length > 0; }
+  get ready() { return !!this.hint.pace || this.taps.length > 0; }
   build() {
+    if (this.hint.pace) { const b = this.shapeAt(0), s = this.hint.start + this.nudge, w = 1e4; this.b = [b - w, b, b + w]; this.s = [s - w * this.hint.pace, s, s + w * this.hint.pace]; return; }
     const B = p => this.shapeAt(p), T = this.taps, L = this.length, A = T.map(a => [B(a.p), a.t]);
     if (!A.length) A.push([B(0), this.hint.start]);
     const first = A[0], last = A.at(-1), exact = this.shape.exact, end = this.hint.end;
@@ -79,12 +80,7 @@ export class Sync {
     this.taps = this.taps.filter(a => a.p < p - 1e-6 ? a.t < t - .15 : a.p > p + 1e-6 && a.t > t + .15);
     this.taps.push({ p, t }); this.taps.sort((x, y) => x.p - y.p); this.build();
   }
-  // Steady taps on known beats of a mapped recording. The middle value ignores a stray tap.
-  lock(hits) {
-    const off = hits.map(h => h.t - this.shapeAt(h.p)).sort((a, b) => a - b), n = off.length >> 1;
-    this.taps = [{ p: hits[0].p, t: this.shapeAt(hits[0].p) + (off.length % 2 ? off[n] : (off[n - 1] + off[n]) / 2) }]; this.build();
-  }
-  shift(d) { if (!this.taps.length) this.taps = [{ p: 0, t: this.hint.start }]; this.taps.forEach(a => a.t += d); this.build(); }
+  shift(d) { this.nudge += d; if (this.hint.pace) return this.build(); if (!this.taps.length) this.taps = [{ p: 0, t: this.hint.start }]; this.taps.forEach(a => a.t += d); this.build(); }
 }
 
 // A smooth clock over a player that reports its time only now and then.

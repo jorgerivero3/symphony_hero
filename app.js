@@ -12,7 +12,7 @@ const roman = n => ['', 'I', 'II', 'III', 'IV', 'V', 'VI'][n] || n;
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-let eng, view, yt, ytReady, item, score, perf, sync, rec, tapping = false, loop = null, sections = [], lastTap = -1, flags = [], hits = [], nudged = 0, settle;
+let eng, view, yt, ytReady, item, score, perf, sync, rec, tapping = false, loop = null, sections = [], lastTap = -1, flags = [], nudged = 0;
 const ui = { view: 'scroll', size: 1, speed: 1, ...store.get('ui', {}) };
 
 // ---------- the player ----------
@@ -65,17 +65,12 @@ function makeSync() {
   const a = buildOrder(true), b = buildOrder(false), take = store.get('reps:' + item.id, fits(a) || !fits(b));
   $('reps').checked = take; perf = take ? a : b;
   const shape = fits(perf) ? shapeFromTimings(score.align, rec?.ref, SMOOTH[item.id], new Set(score.graces.map(g => (eng.bars[g.m].q + g.at).toFixed(3)))) : shapeFromTempo(perf.bars);
-  sync = new Sync(shape, perf.len); sync.hint = { start: rec?.at ?? 0, end: rec?.end ?? null };
-  if (rec) sync.taps = store.get(key(), null) ?? carryOver(shape); sync.build();
+  sync = new Sync(shape, perf.len); sync.hint = { start: rec?.at ?? 0, end: rec?.end ?? null, pace: rec?.pace };
+  if (rec) { if (rec.pace) sync.nudge = store.get(key(), 0); else sync.taps = store.get(key(), []); } sync.build();
   return a.len !== b.len;
 }
-// Syncs made before the timing map was corrected: keep the same offset on the new map.
-function carryOver(shape) {
-  const old = rec.lead && shape.raw && store.get(key().replace('lock2', 'lock'), null); if (!old?.length) return [];
-  const i = Math.max(0, shape.p.findIndex(p => p >= old[0].p)); return [{ p: old[0].p, t: old[0].t - shape.raw[i] + shape.t[i] }];
-}
-const key = () => `${rec.lead ? 'lock2' : 'sync'}:${item.id}:${rec.v}:${perf.take ? 1 : 0}`;
-const saveSync = () => store.set(key(), sync.taps);
+const key = () => `${rec.pace ? 'nudge' : 'sync'}:${item.id}:${rec.v}:${perf.take ? 1 : 0}`;
+const saveSync = () => store.set(key(), rec.pace ? sync.nudge : sync.taps);
 
 // ---------- opening a piece ----------
 async function open(next, partIndex = 0) {
@@ -159,29 +154,19 @@ function toBar(i) { if (i == null || i < 0) return; jump(sync.time(perf.bars[i].
 
 // ---------- syncing ----------
 function openTap() {
-  if (!rec) return; tapping = true; lastTap = -1; hits = []; nudged = 0; clearTimeout(settle); $('tapbar').hidden = false; flagBars(); showFlags(); document.body.dataset.tap = 1; $('syncb').setAttribute('aria-pressed', true); say();
+  if (!rec) return; tapping = true; lastTap = -1; nudged = 0; $('tapbar').hidden = false; flagBars(); showFlags(); document.body.dataset.tap = 1; $('syncb').setAttribute('aria-pressed', true); say();
 }
 function closeTap() { tapping = false; if (view?.sheet?.isConnected) showFlags(); delete document.body.dataset.tap; $('syncb').setAttribute('aria-pressed', false); $('tapbar').hidden = true; }
 function say(extra) {
-  const n = sync.taps.length, L = rec.lead; $('late').hidden = $('early').hidden = !n; $('tap').hidden = !!L && n > 0 && !hits.length; $('undo').hidden = !!L || !n; $('over').textContent = L ? 'Tap again' : 'Start over'; $('over').hidden = !n;
-  if (L && !n) { $('taph').textContent = 'Tap the beat when you come in at bar 3'; $('tapt').textContent = `Press Space ${L.taps} times, steadily, starting on your first note.`; return; }
-  $('taph').textContent = extra || (L ? 'Do the notes match the music?' : n ? `Synced at ${n} ${n === 1 ? 'spot' : 'spots'}` : 'Tap the spacebar on the first chord');
-  $('tapt').textContent = !n ? 'Then tap at each blue flag as you listen. You only do this once per recording.'
-    : nudged ? `Notes moved ${Math.abs(nudged).toFixed(2)} seconds ${nudged < 0 ? 'earlier' : 'later'}.`
-    : L ? 'If they run late or early, press the button that says so until they line up.' : 'Tap on the downbeat at each blue flag. Skip any you are unsure of.';
-}
-// A mapped recording: a few steady beats from the first entrance set the offset for the whole piece.
-function tapBeat(t) {
-  const L = rec.lead, prev = hits.at(-1), sec = sync.shapeAt(L.p + L.beat) - sync.shapeAt(L.p);
-  if (!prev || t < prev.t || (hits.length < 3 && t - prev.t > sec * 3.5)) hits = [{ p: L.p, t }];
-  else hits.push({ p: prev.p + L.beat * Math.max(1, Math.round((t - prev.t) / sec)), t });
-  sync.lock(hits); saveSync(); drawBar(); showFlags(); nudged = 0;
-  const left = L.taps - hits.length; say(left > 0 ? `${left} more` : 'Locked in. Play along'); clearTimeout(settle);
-  if (left <= 0) settle = setTimeout(() => tapping && closeTap(), 2500);
+  const n = sync.taps.length, set = !!rec.pace; $('late').hidden = $('early').hidden = !sync.ready; $('tap').hidden = set; $('undo').hidden = set || !n; $('over').textContent = set ? 'Reset' : 'Start over'; $('over').hidden = set ? !sync.nudge : !n;
+  $('taph').textContent = extra || (set ? 'Do the notes match the music?' : n ? `Synced at ${n} ${n === 1 ? 'spot' : 'spots'}` : 'Tap the spacebar on the first chord');
+  $('tapt').textContent = nudged ? `Notes moved ${Math.abs(nudged).toFixed(2)} seconds ${nudged < 0 ? 'earlier' : 'later'}.`
+    : set ? 'Late means you hear a note before it lights up. Early means it lights up before you hear it.'
+    : n ? 'Tap on the downbeat at each blue flag. Skip any you are unsure of.' : 'Then tap at each blue flag as you listen. You only do this once per recording.';
 }
 // Taps belong to flagged bars, one every phrase or so, so a tap is never matched to the wrong bar.
 function flagBars() {
-  if (rec.lead) { flags = [barIndex(rec.lead.p)]; return; }
+  if (rec.pace) { flags = []; return; }
   const n = perf.bars.length, sec = (sync.shapeAt(perf.len) - sync.shapeAt(0)) / n; let step = 1; while (step * sec < 5) step *= 2;
   const starts = sections.map(s => perf.bars.findIndex(b => b.m === s.m)), votes = Array(step).fill(0); starts.forEach(i => i > 0 && votes[i % step]++);
   const off = votes.indexOf(Math.max(...votes)); flags = [0]; for (let i = off || step; i < n; i += step) flags.push(i);
@@ -192,8 +177,8 @@ function showFlags() {
 }
 function doTap() {
   if (!playing()) return toggle();
-  if (rec.lead) { if (!hits.length && sync.ready) return toggle(); return tapBeat(clock.now()); }
   const t = clock.now(), when = i => sync.time(perf.bars[i].p), first = !sync.taps.length; let k = 0;
+  if (first && rec.end && Math.abs(t - when(0)) > 15) { jump(startAt()); return say('Start with the first chord'); }
   if (!first) {
     flags.forEach((i, j) => { if (Math.abs(when(i) - t) < Math.abs(when(flags[k]) - t)) k = j; });
     if (k === lastTap && flags[k + 1] && t - when(flags[k]) > (when(flags[k + 1]) - when(flags[k])) * .4) k++;
@@ -201,7 +186,7 @@ function doTap() {
   const i = flags[k]; sync.tap(perf.bars[i].p, t); lastTap = k; saveSync(); drawBar(); showFlags();
   say(flags[k + 1] ? `Next tap: bar ${score.info[perf.bars[flags[k + 1]].m].num}` : 'All synced');
 }
-const nudge = d => { clearTimeout(settle); sync.shift(d); nudged = Math.round((nudged + d) * 20) / 20; saveSync(); say(); drawBar(); tick(true); };
+const nudge = d => { sync.shift(d); nudged = Math.round((nudged + d) * 20) / 20; saveSync(); say(); drawBar(); tick(true); };
 
 // ---------- choosing ----------
 function drawHits() {
@@ -253,7 +238,7 @@ $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen()
 $('syncb').onclick = () => tapping ? closeTap() : openTap();
 $('tap').onpointerdown = e => { e.preventDefault(); doTap(); }; $('done').onclick = closeTap; $('late').onclick = () => nudge(-.05); $('early').onclick = () => nudge(.05);
 $('undo').onclick = () => { const p = lastTap >= 0 ? perf.bars[flags[lastTap]].p : sync.taps.at(-1)?.p; sync.taps = sync.taps.filter(a => a.p !== p); lastTap = -1; sync.build(); saveSync(); say(); drawBar(); showFlags(); };
-$('over').onclick = () => { hits = []; nudged = 0; clearTimeout(settle); sync.taps = []; sync.build(); saveSync(); say(); drawBar(); showFlags(); jump(startAt()); };
+$('over').onclick = () => { nudged = 0; if (rec.pace) { sync.nudge = 0; sync.build(); saveSync(); say(); drawBar(); return tick(true); } sync.taps = []; sync.build(); saveSync(); say(); drawBar(); showFlags(); jump(startAt()); };
 $('loop').onclick = () => {
   if (loop) loop = null; else { const i = barIndex(Math.max(0, sync.pos(clock.now()))), m = perf.bars[i].m; let a = 0, z = Infinity; sections.forEach(s => { if (s.m <= m) a = s.m; else z = Math.min(z, s.m); }); let j = i, k = i; while (j > 0 && perf.bars[j - 1].m === perf.bars[j].m - 1 && perf.bars[j - 1].m >= a) j--; while (perf.bars[k + 1] && perf.bars[k + 1].m === perf.bars[k].m + 1 && perf.bars[k + 1].m < z) k++; loop = [perf.bars[j].p, perf.bars[k].p + perf.bars[k].len]; }
   markLoop(); drawBar();
@@ -268,7 +253,7 @@ $('bar').onpointerdown = e => { const r = $('bar').getBoundingClientRect(), f = 
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || /INPUT|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || !sync) return;
   const here = Math.max(0, sync.pos(clock.now()));
-  const k = { ' ': () => e.repeat || (tapping ? doTap() : toggle()), ArrowLeft: () => toBar(barIndex(Math.max(0, here - .3))), ArrowRight: () => toBar(Math.min(perf.bars.length - 1, barIndex(here) + 1)), Backspace: () => tapping && !rec.lead && $('undo').click(), '[': () => rec && sync.ready && nudge(-.05), ']': () => rec && sync.ready && nudge(.05), Escape: () => tapping && closeTap(), l: () => $('loop').click(), v: () => $('view').querySelector(`[data-v=${ui.view === 'page' ? 'scroll' : 'page'}]`).click(), f: () => $('full').click(), '/': () => $('piece').click() }[e.key];
+  const k = { ' ': () => e.repeat || (tapping && !rec.pace ? doTap() : toggle()), ArrowLeft: () => toBar(barIndex(Math.max(0, here - .3))), ArrowRight: () => toBar(Math.min(perf.bars.length - 1, barIndex(here) + 1)), Backspace: () => tapping && !rec.pace && $('undo').click(), '[': () => rec && sync.ready && nudge(-.05), ']': () => rec && sync.ready && nudge(.05), Escape: () => tapping && closeTap(), l: () => $('loop').click(), v: () => $('view').querySelector(`[data-v=${ui.view === 'page' ? 'scroll' : 'page'}]`).click(), f: () => $('full').click(), '/': () => $('piece').click() }[e.key];
   if (k) { e.preventDefault(); k(); }
 });
 addEventListener('keyup', e => { if (e.key === ' ' && !/INPUT|SELECT/.test(e.target.tagName)) e.preventDefault(); });
