@@ -4,7 +4,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;min-height:36px;padding:0 12px;border-radius:18px;white-space:nowrap}
-button:hover{background:var(--panel)}
+button:hover{background:var(--panel)}button:disabled{opacity:.45;cursor:default;background:none}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .main{background:var(--ink);color:#fff;padding:0 20px;font-weight:600}.main:hover{background:#000}
 [hidden]{display:none!important}

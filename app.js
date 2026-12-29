@@ -105,17 +105,19 @@ function makeSections() {
 }
 
 // ---------- the orchestra ----------
-let stage = null, stageLoad = null;
+let stage = null, stageLoad = null, stageFail = false;
 function seatBand() { if (stage && score && eng?.bars && $('load').hidden) { stage.setBand(score.band, eng.bars, score.tune, score.part.order); $('stagemsg').hidden = true; } }
 function showStage() {
-  document.body.toggleAttribute('data-stage', ui.stage); $('stagebox').hidden = !ui.stage; $('orch').setAttribute('aria-pressed', ui.stage);
+  const show = ui.stage && !stageFail; document.body.toggleAttribute('data-stage', show); $('stagebox').hidden = !show; $('orch').setAttribute('aria-pressed', show);
   document.querySelectorAll('#cams button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === ui.cam));
-  if (!ui.stage) return; stage?.setView(ui.cam);
-  stageLoad ??= createStage($('stage')).then(s => { stage = s; s.setView(ui.cam); seatBand(); }).catch(e => { console.error(e); $('stagemsg').textContent = 'The orchestra needs 3D graphics, which this browser has turned off.'; });
+  if (!show) return; stage?.setView(ui.cam);
+  stageLoad ??= createStage($('stage')).then(s => { stage = s; s.setView(ui.cam); seatBand(); }).catch(e => { // no 3D graphics here: go back to the full-size video
+    console.error(e); stageFail = true; $('orch').disabled = true; $('orch').textContent = 'No 3D here'; $('orch').title = 'The orchestra needs 3D graphics, which this browser has turned off'; showStage(); if (view) draw();
+  });
 }
-function nextCam() { if (!ui.stage) return; const m = ['auto', 'hall', 'seat']; ui.cam = m[(m.indexOf(ui.cam) + 1) % 3]; store.set('ui', ui); showStage(); }
+function nextCam() { if (!ui.stage || stageFail) return; const m = ['auto', 'hall', 'seat']; ui.cam = m[(m.indexOf(ui.cam) + 1) % 3]; store.set('ui', ui); showStage(); }
 function playStage(w) {
-  if (!stage || !ui.stage || !sync || !eng?.bars || !$('load').hidden) return;
+  if (!stage || !ui.stage || stageFail || !sync || !eng?.bars || !$('load').hidden) return;
   const raw = sync.pos(clock.now()), p = Math.min(perf.len - .001, Math.max(0, raw)), b = perf.bars[barIndex(p)], on = playing();
   stage.setInset(ui.view === 'scroll' && innerWidth > 900 && innerHeight > 520 ? $('frame').offsetWidth + 16 : 0);
   stage.frame({ q: raw < 0 ? raw : raw > perf.len ? eng.end + raw - perf.len : toScore(p), bar: raw < 0 ? 0 : (p - b.p) / b.len, beats: score.info[b.m].beats, spq: Math.max(.08, (sync.time(p + 1) - sync.time(p)) / clock.rate), playing: on && raw > -2.5 && raw < perf.len + .5 }, w);
