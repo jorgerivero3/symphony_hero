@@ -1,5 +1,6 @@
 // Turns a full orchestral score into a viola part and works out playing order.
 import { BASE } from './library.js';
+import { readBand } from './band.js';
 
 const enc = s => s.split('/').map(encodeURIComponent).join('/');
 const get = async (url, kind) => {
@@ -22,8 +23,8 @@ export async function loadScore(item, partIndex = 0) {
     .map((p, order) => ({ id: p.getAttribute('id'), name: p.querySelector('part-name')?.textContent.trim() || '', order }))
     .filter(p => /viola/i.test(p.name));
   parts.forEach((p, i) => { if (parts.filter(q => q.name === p.name).length > 1) p.name = 'Viola ' + (i + 1); });
-  const part = parts[partIndex] || parts[0];
-  return { ...extract(doc, part.id), parts, part, align: align && parseCsv(align), lead: notes ? leads(parseCsv(notes), part.order) : [] };
+  const part = parts[partIndex] || parts[0], band = readBand(doc);
+  return { ...extract(doc, part.id), parts, part, align: align && parseCsv(align), band, lead: notes ? leads(parseCsv(notes), part.order) : [], tune: notes ? tunes(parseCsv(notes)) : [] };
 }
 
 function parseCsv(text) {
@@ -40,6 +41,12 @@ function leads({ head, rows }, order) {
     if (last && last[1] === a) last[1] = b; else out.push([a, b]);
   });
   return out;
+}
+
+// Which part leads at each moment, for the lights and cameras.
+function tunes({ head, rows }) {
+  const q = head.indexOf('qstamp'), p = head.indexOf('part_num');
+  return rows.map(r => ({ q: +r[q], part: +r[p] })).filter(r => !isNaN(r.q) && !isNaN(r.part));
 }
 
 const kids = (el, tag) => [...el.children].filter(c => c.tagName === tag);
@@ -67,7 +74,7 @@ function extract(doc, id) {
   for (const w of mine.querySelectorAll('words')) if (/^[\s[\]()]*$/.test(w.textContent = w.textContent.replace(/<[^>]*>|\s*[[\]]/g, ''))) w.closest('direction-type')?.remove();
 
   // Structure and tempo, read from the top staff.
-  const info = []; let volta = null, tempo = null, div = 1;
+  const info = []; let volta = null, tempo = null, div = 1, beats = 4, unit = 4;
   topM.forEach((m, i) => {
     const d = { fwd: false, back: 0, volta: null, words: [], num: m.getAttribute('number') };
     for (const b of kids(m, 'barline')) {
@@ -81,7 +88,8 @@ function extract(doc, id) {
     d.volta = volta; if (d.closes) volta = null;
     for (const s of m.querySelectorAll('sound')) for (const k of ['dacapo', 'dalsegno', 'segno', 'tocoda', 'coda', 'fine']) if (s.hasAttribute(k)) d[k] = s.getAttribute(k);
     const bpm = m.querySelector('sound[tempo]')?.getAttribute('tempo'); if (bpm) tempo = +bpm;
-    d.tempo = tempo || 90;
+    const tm = m.querySelector('attributes > time'); if (tm) { beats = parseInt(tm.querySelector('beats')?.textContent) || beats; unit = +tm.querySelector('beat-type')?.textContent || unit; }
+    d.beats = unit === 8 && beats % 3 === 0 ? beats / 3 : beats; d.tempo = tempo || 90;
     for (const x of kids(m, 'direction')) if (x.querySelector('metronome, rehearsal') || x.querySelector('sound[tempo]')) {
       const w = [...x.querySelectorAll('rehearsal, words')].map(e => e.textContent).join(' ').replace(/<[^>]*>/g, '').replace(/[[\]()=]/g, '').replace(/\s+/g, ' ').trim();
       if (w) d.words.push(w);

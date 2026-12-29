@@ -1,6 +1,6 @@
 # Symphony Hero
 
-Play your viola part along with a real orchestra on YouTube.
+Play your viola part along with a real orchestra on YouTube, with an animated orchestra playing the same score around you.
 
 ## Run it
 
@@ -19,6 +19,8 @@ The live site is on Vercel, which redeploys on every push to `main`. There is no
 | Space | Play or pause. While syncing, tap |
 | Left, Right | Back or forward one bar |
 | V | Switch between Scroll and Page |
+| O | Show or hide the orchestra |
+| C | Change camera: Auto, Hall, Your seat |
 | [ and ] | Move the notes 0.05 seconds earlier or later |
 | L | Loop the current section |
 | F | Full screen |
@@ -30,6 +32,8 @@ Click any bar to jump to it. Click one bar, then shift-click another, to loop ju
 
 - `library.js`: the 89 movements, the built-in recordings and the section names
 - `score.js`: pulls the viola part out of the full score and works out repeats
+- `band.js`: reads every other part, so the players know their notes and bow strokes
+- `stage.js`: the 3D orchestra
 - `sync.js`: matches video time to bars
 - `views.js`: draws and scrolls the music
 - `app.js`: everything on screen
@@ -38,4 +42,4 @@ Syncs, added recordings and settings are saved in your browser.
 
 ## Credits
 
-Scores: OpenScore Orchestra (CC0). Melody markings and performance timings: the Hauptstimme project, https://github.com/MarkGotham/Hauptstimme (annotations CC BY-SA 4.0). Engraving: Verovio (LGPL). Unzipping: fflate (MIT).
+Scores: OpenScore Orchestra (CC0). Melody markings and performance timings: the Hauptstimme project, https://github.com/MarkGotham/Hauptstimme (annotations CC BY-SA 4.0). Engraving: Verovio (LGPL). Unzipping: fflate (MIT). 3D: three.js (MIT).

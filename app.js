@@ -2,6 +2,7 @@ import { LIBRARY, RECORDINGS, SECTIONS, SMOOTH } from './library.js';
 import { loadScore, playOrder } from './score.js';
 import { Sync, Clock, shapeFromTimings, shapeFromTempo } from './sync.js';
 import { Engraver, PageView, StripView } from './views.js';
+import { createStage } from './stage.js';
 
 const $ = id => document.getElementById(id), clock = new Clock();
 const store = {
@@ -13,7 +14,7 @@ const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 let eng, view, yt, ytReady, item, score, perf, sync, rec, tapping = false, loop = null, sections = [], lastTap = -1, flags = [], nudged = 0;
-const ui = { view: 'scroll', size: 1, speed: 1, ...store.get('ui', {}) };
+const ui = { view: 'scroll', size: 1, speed: 1, stage: true, cam: 'auto', ...store.get('ui', {}) };
 
 // ---------- the player ----------
 const ytApi = new Promise(ok => {
@@ -85,7 +86,7 @@ async function open(next, partIndex = 0) {
   $('part').replaceChildren(...score.parts.map((p, i) => el('option', { value: i, textContent: p.name, selected: p === score.part }))); $('partrow').hidden = score.parts.length < 2;
   const list = recordings(); rec = list.find(r => r.v === store.get('rec:' + item.id)) || list[0] || null;
   $('reprow').hidden = !makeSync();
-  makeSections(); draw(); busy(null);
+  makeSections(); draw(); busy(null); seatBand();
   if (rec) { await cueVideo(rec.v, startAt()); clock.set(startAt()); if (!sync.ready) openTap(); } else { showEmpty(); $('recs').showModal(); drawRecs(); }
   tick(true);
 }
@@ -103,12 +104,29 @@ function makeSections() {
   $('list').replaceChildren(...sections.map(s => el('li', {}, el('button', { onclick: () => toBar(nearestPlay(s.m, 0)) }, el('span', { textContent: score.info[s.m].num }), s.name))));
 }
 
+// ---------- the orchestra ----------
+let stage = null, stageLoad = null;
+function seatBand() { if (stage && score && eng?.bars && $('load').hidden) { stage.setBand(score.band, eng.bars, score.tune, score.part.order); $('stagemsg').hidden = true; } }
+function showStage() {
+  document.body.toggleAttribute('data-stage', ui.stage); $('stagebox').hidden = !ui.stage; $('orch').setAttribute('aria-pressed', ui.stage);
+  document.querySelectorAll('#cams button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === ui.cam));
+  if (!ui.stage) return; stage?.setView(ui.cam);
+  stageLoad ??= createStage($('stage')).then(s => { stage = s; s.setView(ui.cam); seatBand(); }).catch(e => { console.error(e); $('stagemsg').textContent = 'The orchestra needs 3D graphics, which this browser has turned off.'; });
+}
+function nextCam() { if (!ui.stage) return; const m = ['auto', 'hall', 'seat']; ui.cam = m[(m.indexOf(ui.cam) + 1) % 3]; store.set('ui', ui); showStage(); }
+function playStage(w) {
+  if (!stage || !ui.stage || !sync || !eng?.bars || !$('load').hidden) return;
+  const raw = sync.pos(clock.now()), p = Math.min(perf.len - .001, Math.max(0, raw)), b = perf.bars[barIndex(p)], on = playing();
+  stage.setInset(ui.view === 'scroll' && innerWidth > 900 && innerHeight > 520 ? $('frame').offsetWidth + 16 : 0);
+  stage.frame({ q: raw < 0 ? raw : raw > perf.len ? eng.end + raw - perf.len : toScore(p), bar: raw < 0 ? 0 : (p - b.p) / b.len, beats: score.info[b.m].beats, spq: Math.max(.08, (sync.time(p + 1) - sync.time(p)) / clock.rate), playing: on && raw > -2.5 && raw < perf.len + .5 }, w);
+}
+
 // ---------- drawing ----------
 function draw() {
   document.body.dataset.view = ui.view;
   document.querySelectorAll('#view button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === ui.view));
   const tall = innerHeight, base = Math.min(72, Math.max(38, tall / 17));
-  const px = Math.round((ui.view === 'scroll' ? base * 1.5 : base * .8) * ui.size);
+  const px = Math.round((ui.view === 'scroll' ? base * (innerWidth < 700 ? 1.15 : 1.5) : base * .8) * ui.size);
   document.body.style.setProperty('--strip', Math.round(Math.min(tall * .46, px * 3.6 + 40)) + 'px');
   view = new (ui.view === 'scroll' ? StripView : PageView)($('music'), eng, { pad: innerWidth < 700 ? 12 : 28 });
   view.draw(px); view.marks('lead', score.lead); if (tapping) showFlags(); markLoop(); drawBar(); tick(true);
@@ -229,6 +247,9 @@ $('add').onsubmit = e => {
 };
 $('part').onchange = e => { $('recs').close(); open(item, +e.target.value); };
 $('reps').onchange = () => { store.set('reps:' + item.id, $('reps').checked); loop = null; makeSync(); draw(); if (rec && !sync.ready) openTap(); };
+$('orch').onclick = () => { ui.stage = !ui.stage; store.set('ui', ui); showStage(); draw(); };
+$('stage').onclick = nextCam;
+$('cams').onclick = e => { const c = e.target.dataset.c; if (c) { ui.cam = c; store.set('ui', ui); showStage(); } };
 $('view').onclick = e => { const v = e.target.dataset.v; if (v) { ui.view = v; store.set('ui', ui); draw(); } };
 $('speed').onclick = e => { const r = +e.target.dataset.r; if (r) setSpeed(r); };
 function setSpeed(r) { ui.speed = r; store.set('ui', ui); yt?.setPlaybackRate?.(r); document.querySelectorAll('#speed button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === r)); }
@@ -253,7 +274,7 @@ $('bar').onpointerdown = e => { const r = $('bar').getBoundingClientRect(), f = 
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || /INPUT|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || !sync) return;
   const here = Math.max(0, sync.pos(clock.now()));
-  const k = { ' ': () => e.repeat || (tapping && !rec.pace ? doTap() : toggle()), ArrowLeft: () => toBar(barIndex(Math.max(0, here - .3))), ArrowRight: () => toBar(Math.min(perf.bars.length - 1, barIndex(here) + 1)), Backspace: () => tapping && !rec.pace && $('undo').click(), '[': () => rec && sync.ready && nudge(-.05), ']': () => rec && sync.ready && nudge(.05), Escape: () => tapping && closeTap(), l: () => $('loop').click(), v: () => $('view').querySelector(`[data-v=${ui.view === 'page' ? 'scroll' : 'page'}]`).click(), f: () => $('full').click(), '/': () => $('piece').click() }[e.key];
+  const k = { ' ': () => e.repeat || (tapping && !rec.pace ? doTap() : toggle()), ArrowLeft: () => toBar(barIndex(Math.max(0, here - .3))), ArrowRight: () => toBar(Math.min(perf.bars.length - 1, barIndex(here) + 1)), Backspace: () => tapping && !rec.pace && $('undo').click(), '[': () => rec && sync.ready && nudge(-.05), ']': () => rec && sync.ready && nudge(.05), Escape: () => tapping && closeTap(), l: () => $('loop').click(), v: () => $('view').querySelector(`[data-v=${ui.view === 'page' ? 'scroll' : 'page'}]`).click(), f: () => $('full').click(), o: () => $('orch').click(), c: nextCam, '/': () => $('piece').click() }[e.key];
   if (k) { e.preventDefault(); k(); }
 });
 addEventListener('keyup', e => { if (e.key === ' ' && !/INPUT|SELECT/.test(e.target.tagName)) e.preventDefault(); });
@@ -261,16 +282,16 @@ addEventListener('keyup', e => { if (e.key === ' ' && !/INPUT|SELECT/.test(e.tar
 addEventListener('blur', () => setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 50));
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => score && eng.bars && draw(), 200); });
 
-(function frame() {
+(function frame(w) {
   if (rec && yt?.getCurrentTime && yt.getPlayerState) { const s = yt.getPlayerState(); if (s === 1 || s === 2) clock.feed(yt.getCurrentTime(), s === 1, yt.getPlaybackRate?.() || 1); else if (clock.on) clock.feed(clock.now(), false, clock.rate); }
-  tick(false); requestAnimationFrame(frame);
+  tick(false); playStage(w ?? performance.now()); requestAnimationFrame(frame);
 })();
 
 const ready = new Promise((ok, no) => {
   document.head.append(el('script', { src: 'https://cdn.jsdelivr.net/npm/verovio@6.4.1/dist/verovio-toolkit-wasm.js', onerror: no, onload: () => { const go = () => { eng = new Engraver(new verovio.toolkit()); ok(); }; if (verovio.module.calledRun) go(); else verovio.module.onRuntimeInitialized = go; } }));
 });
 ready.catch(() => busy('The music engraver did not load. Check the connection and reload.'));
-setSpeed(ui.speed);
+setSpeed(ui.speed); showStage();
 const wanted = +location.hash.slice(1) || store.get('last', 61);
 open(LIBRARY.find(i => i.id === wanted) || LIBRARY.find(i => i.id === 61));
-window.standPartner = { get state() { return { flags, item, score, perf, sync, view, eng, clock }; } };
+window.standPartner = { get state() { return { stage, flags, item, score, perf, sync, view, eng, clock }; } };

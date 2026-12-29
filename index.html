@@ -13,6 +13,7 @@
   <button id="piece" class="piece" aria-haspopup="dialog"><b id="work">Symphony Hero</b><span id="mvt"></span></button>
   <div class="seg" id="view" role="group" aria-label="View"><button data-v="scroll">Scroll</button><button data-v="page">Page</button></div>
   <div class="tools">
+    <button id="orch" class="quiet" aria-pressed="false" title="Show the orchestra. Key: O">Orchestra</button>
     <button id="rec" class="quiet" aria-haspopup="dialog">Recording</button>
     <button id="syncb" class="quiet">Sync</button>
     <button id="minus" class="round" aria-label="Smaller music">−</button><button id="plus" class="round" aria-label="Larger music">+</button>
@@ -20,7 +21,7 @@
   </div>
 </header>
 <main>
-  <section id="film"><div id="frame"><div id="yt"></div><p id="noplay" hidden></p></div></section>
+  <section id="film"><div id="stagebox" hidden><canvas id="stage" aria-label="Animated orchestra"></canvas><p id="stagemsg">Seating the orchestra</p><div class="seg" id="cams" role="group" aria-label="Camera"><button data-c="auto">Auto</button><button data-c="hall">Hall</button><button data-c="seat">Your seat</button></div></div><div id="frame"><div id="yt"></div><p id="noplay" hidden></p></div></section>
   <aside id="side"><h2>Sections</h2><ol id="list"></ol></aside>
   <section id="music" tabindex="-1" aria-label="Viola part"></section>
   <div id="cue" hidden><strong></strong><span></span></div>
