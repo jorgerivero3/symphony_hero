@@ -1,4 +1,4 @@
-import { LIBRARY, RECORDINGS, SECTIONS } from './library.js';
+import { LIBRARY, RECORDINGS, SECTIONS, SMOOTH } from './library.js';
 import { loadScore, playOrder } from './score.js';
 import { Sync, Clock, shapeFromTimings, shapeFromTempo } from './sync.js';
 import { Engraver, PageView, StripView } from './views.js';
@@ -64,12 +64,17 @@ function makeSync() {
   const fits = o => spans && o.len >= spans - .01 && o.len - spans <= 12;
   const a = buildOrder(true), b = buildOrder(false), take = store.get('reps:' + item.id, fits(a) || !fits(b));
   $('reps').checked = take; perf = take ? a : b;
-  const shape = fits(perf) ? shapeFromTimings(score.align, rec?.ref) : shapeFromTempo(perf.bars);
+  const shape = fits(perf) ? shapeFromTimings(score.align, rec?.ref, SMOOTH[item.id], new Set(score.graces.map(g => (eng.bars[g.m].q + g.at).toFixed(3)))) : shapeFromTempo(perf.bars);
   sync = new Sync(shape, perf.len); sync.hint = { start: rec?.at ?? 0, end: rec?.end ?? null };
-  if (rec) sync.taps = store.get(key(), []); sync.build();
+  if (rec) sync.taps = store.get(key(), null) ?? carryOver(shape); sync.build();
   return a.len !== b.len;
 }
-const key = () => `${rec.lead ? 'lock' : 'sync'}:${item.id}:${rec.v}:${perf.take ? 1 : 0}`;
+// Syncs made before the timing map was corrected: keep the same offset on the new map.
+function carryOver(shape) {
+  const old = rec.lead && shape.raw && store.get(key().replace('lock2', 'lock'), null); if (!old?.length) return [];
+  const i = Math.max(0, shape.p.findIndex(p => p >= old[0].p)); return [{ p: old[0].p, t: old[0].t - shape.raw[i] + shape.t[i] }];
+}
+const key = () => `${rec.lead ? 'lock2' : 'sync'}:${item.id}:${rec.v}:${perf.take ? 1 : 0}`;
 const saveSync = () => store.set(key(), sync.taps);
 
 // ---------- opening a piece ----------
@@ -162,7 +167,7 @@ function say(extra) {
   if (L && !n) { $('taph').textContent = 'Tap the beat when you come in at bar 3'; $('tapt').textContent = `Press Space ${L.taps} times, steadily, starting on your first note.`; return; }
   $('taph').textContent = extra || (L ? 'Do the notes match the music?' : n ? `Synced at ${n} ${n === 1 ? 'spot' : 'spots'}` : 'Tap the spacebar on the first chord');
   $('tapt').textContent = !n ? 'Then tap at each blue flag as you listen. You only do this once per recording.'
-    : nudged ? `Notes moved ${Math.abs(nudged).toFixed(1)} seconds ${nudged < 0 ? 'earlier' : 'later'}.`
+    : nudged ? `Notes moved ${Math.abs(nudged).toFixed(2)} seconds ${nudged < 0 ? 'earlier' : 'later'}.`
     : L ? 'If they run late or early, press the button that says so until they line up.' : 'Tap on the downbeat at each blue flag. Skip any you are unsure of.';
 }
 // A mapped recording: a few steady beats from the first entrance set the offset for the whole piece.
@@ -196,7 +201,7 @@ function doTap() {
   const i = flags[k]; sync.tap(perf.bars[i].p, t); lastTap = k; saveSync(); drawBar(); showFlags();
   say(flags[k + 1] ? `Next tap: bar ${score.info[perf.bars[flags[k + 1]].m].num}` : 'All synced');
 }
-const nudge = d => { clearTimeout(settle); sync.shift(d); nudged = Math.round((nudged + d) * 10) / 10; saveSync(); say(); drawBar(); tick(true); };
+const nudge = d => { clearTimeout(settle); sync.shift(d); nudged = Math.round((nudged + d) * 20) / 20; saveSync(); say(); drawBar(); tick(true); };
 
 // ---------- choosing ----------
 function drawHits() {
@@ -246,7 +251,7 @@ const size = d => { ui.size = Math.min(1.8, Math.max(.6, ui.size + d)); store.se
 $('minus').onclick = () => size(-.1); $('plus').onclick = () => size(.1);
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
 $('syncb').onclick = () => tapping ? closeTap() : openTap();
-$('tap').onpointerdown = e => { e.preventDefault(); doTap(); }; $('done').onclick = closeTap; $('late').onclick = () => nudge(-.1); $('early').onclick = () => nudge(.1);
+$('tap').onpointerdown = e => { e.preventDefault(); doTap(); }; $('done').onclick = closeTap; $('late').onclick = () => nudge(-.05); $('early').onclick = () => nudge(.05);
 $('undo').onclick = () => { const p = lastTap >= 0 ? perf.bars[flags[lastTap]].p : sync.taps.at(-1)?.p; sync.taps = sync.taps.filter(a => a.p !== p); lastTap = -1; sync.build(); saveSync(); say(); drawBar(); showFlags(); };
 $('over').onclick = () => { hits = []; nudged = 0; clearTimeout(settle); sync.taps = []; sync.build(); saveSync(); say(); drawBar(); showFlags(); jump(startAt()); };
 $('loop').onclick = () => {
@@ -263,7 +268,7 @@ $('bar').onpointerdown = e => { const r = $('bar').getBoundingClientRect(), f = 
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || /INPUT|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || !sync) return;
   const here = Math.max(0, sync.pos(clock.now()));
-  const k = { ' ': () => e.repeat || (tapping ? doTap() : toggle()), ArrowLeft: () => toBar(barIndex(Math.max(0, here - .3))), ArrowRight: () => toBar(Math.min(perf.bars.length - 1, barIndex(here) + 1)), Backspace: () => tapping && !rec.lead && $('undo').click(), '[': () => rec && sync.ready && nudge(-.1), ']': () => rec && sync.ready && nudge(.1), Escape: () => tapping && closeTap(), l: () => $('loop').click(), v: () => $('view').querySelector(`[data-v=${ui.view === 'page' ? 'scroll' : 'page'}]`).click(), f: () => $('full').click(), '/': () => $('piece').click() }[e.key];
+  const k = { ' ': () => e.repeat || (tapping ? doTap() : toggle()), ArrowLeft: () => toBar(barIndex(Math.max(0, here - .3))), ArrowRight: () => toBar(Math.min(perf.bars.length - 1, barIndex(here) + 1)), Backspace: () => tapping && !rec.lead && $('undo').click(), '[': () => rec && sync.ready && nudge(-.05), ']': () => rec && sync.ready && nudge(.05), Escape: () => tapping && closeTap(), l: () => $('loop').click(), v: () => $('view').querySelector(`[data-v=${ui.view === 'page' ? 'scroll' : 'page'}]`).click(), f: () => $('full').click(), '/': () => $('piece').click() }[e.key];
   if (k) { e.preventDefault(); k(); }
 });
 addEventListener('keyup', e => { if (e.key === ' ' && !/INPUT|SELECT/.test(e.target.tagName)) e.preventDefault(); });

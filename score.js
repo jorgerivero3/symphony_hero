@@ -102,13 +102,17 @@ function extract(doc, id) {
     });
   });
 
+  // Where any instrument starts a note with grace notes. Source timings can be late there.
+  const graces = [];
+  for (const p of kids(doc.documentElement, 'part')) { let dv = 1; kids(p, 'measure').forEach((m, i) => walk(m, (el, at) => { dv = +(el.tagName === 'attributes' && text(el, 'divisions')) || dv; if (el.tagName === 'note' && el.querySelector(':scope > grace')) graces.push({ m: i, at: at / dv }); })); }
+
   // Strip everything the player does not need.
   for (const p of kids(doc.documentElement, 'part')) if (p !== mine) p.remove();
   for (const p of [...doc.querySelectorAll('part-list > *')]) if (p.getAttribute('id') !== id) p.remove();
   for (const el of [...doc.querySelectorAll('lyric, print, credit, defaults, work, movement-title, identification, part-name, part-abbreviation, part-name-display, part-abbreviation-display')]) {
     if (/^part-name$/.test(el.tagName)) el.textContent = ''; else el.remove();
   }
-  return { xml: new XMLSerializer().serializeToString(doc), info, heads };
+  return { xml: new XMLSerializer().serializeToString(doc), info, heads, graces };
 }
 
 // Calls fn(element, position) for each child of a measure, in score order.

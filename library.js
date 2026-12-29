@@ -11,6 +11,9 @@ export const RECORDINGS = {
   ],
 };
 
+// Movements whose source timings have uneven bars, mostly at soft grace notes: how far, in quarters, to smooth over.
+export const SMOOTH = { 61: 8 };
+
 export const SECTIONS = {
   61: [[1, 'Opening chord'], [3, 'Theme'], [27, 'Countermelody'], [51, 'Violins take over'], [75, 'Full orchestra'], [102, 'A major'], [139, 'Back to minor'], [183, 'Fugato'], [225, 'A major returns'], [248, 'Coda']],
 };
