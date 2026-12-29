@@ -57,17 +57,26 @@ export class Sync {
     this.taps = this.taps.filter(a => a.p < p - 1e-6 ? a.t < t - .15 : a.p > p + 1e-6 && a.t > t + .15);
     this.taps.push({ p, t }); this.taps.sort((x, y) => x.p - y.p); this.build();
   }
+  // Steady taps on known beats of a mapped recording. The middle value ignores a stray tap.
+  lock(hits) {
+    const off = hits.map(h => h.t - this.shapeAt(h.p)).sort((a, b) => a - b), n = off.length >> 1;
+    this.taps = [{ p: hits[0].p, t: this.shapeAt(hits[0].p) + (off.length % 2 ? off[n] : (off[n - 1] + off[n]) / 2) }]; this.build();
+  }
   shift(d) { if (!this.taps.length) this.taps = [{ p: 0, t: this.hint.start }]; this.taps.forEach(a => a.t += d); this.build(); }
 }
 
 // A smooth clock over a player that reports its time only now and then.
 export class Clock {
-  constructor() { this.base = 0; this.wall = 0; this.rate = 1; this.on = false; this.seen = -1; }
+  constructor() { this.base = 0; this.wall = 0; this.rate = 1; this.on = false; this.seen = -1; this.grace = 0; }
   now(w = performance.now()) { return this.on ? this.base + (w - this.wall) / 1000 * this.rate : this.base; }
   set(t) { this.base = t; this.wall = performance.now(); this.seen = -1; }
   feed(t, playing, rate) {
     const w = performance.now(), cur = this.now(w);
-    if (playing !== this.on || rate !== this.rate) { this.base = Math.abs(t - cur) < .3 ? cur : t; this.wall = w; this.on = playing; this.rate = rate; }
+    if (playing && !this.on) this.grace = w + 700;
+    // For a moment after it starts, YouTube can report up to a second too much.
+    const early = w < this.grace && t - cur > .05 && t - cur < 1.2;
+    if (playing !== this.on || rate !== this.rate) { this.base = early || Math.abs(t - cur) < .3 ? cur : t; this.wall = w; this.on = playing; this.rate = rate; }
+    if (early) return;
     if (t === this.seen) return; this.seen = t;
     const e = t - this.now(w);
     this.base = Math.abs(e) > .3 || !playing ? t : this.now(w) + e * .12; this.wall = w;

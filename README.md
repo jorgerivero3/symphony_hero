@@ -19,6 +19,7 @@ The live site is on Vercel, which redeploys on every push to `main`. There is no
 | Space | Play or pause. While syncing, tap |
 | Left, Right | Back or forward one bar |
 | V | Switch between Scroll and Page |
+| [ and ] | Move the notes 0.1 seconds earlier or later |
 | L | Loop the current section |
 | F | Full screen |
 | / | Find a piece |
