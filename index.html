@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Symphony Hero</title>
+<meta name="description" content="Play your viola part along with a real orchestra on YouTube.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="scroll">
+<header>
+  <button id="piece" class="piece" aria-haspopup="dialog"><b id="work">Symphony Hero</b><span id="mvt"></span></button>
+  <div class="seg" id="view" role="group" aria-label="View"><button data-v="scroll">Scroll</button><button data-v="page">Page</button></div>
+  <div class="tools">
+    <button id="rec" class="quiet" aria-haspopup="dialog">Recording</button>
+    <button id="syncb" class="quiet">Sync</button>
+    <button id="minus" class="round" aria-label="Smaller music">−</button><button id="plus" class="round" aria-label="Larger music">+</button>
+    <button id="full" class="quiet wide">Full screen</button>
+  </div>
+</header>
+<main>
+  <section id="film"><div id="frame"><div id="yt"></div><p id="noplay" hidden></p></div></section>
+  <aside id="side"><h2>Sections</h2><ol id="list"></ol></aside>
+  <section id="music" tabindex="-1" aria-label="Viola part"></section>
+  <div id="cue" hidden><strong></strong><span></span></div>
+  <div id="load"><p>Loading the engraver</p></div>
+  <div id="tapbar" hidden>
+    <div><strong id="taph"></strong><span id="tapt"></span></div>
+    <div class="row"><button id="tap" class="main">Tap</button><button id="undo">Undo</button><button id="earlier" title="Move the notes 0.05 s earlier">Earlier</button><button id="later" title="Move the notes 0.05 s later">Later</button><button id="over">Start over</button><button id="done">Done</button></div>
+  </div>
+</main>
+<footer>
+  <button id="play" class="main" aria-label="Play">Play</button>
+  <div id="bar" role="slider" aria-label="Position in the movement" tabindex="0"><div id="track"></div><i id="fill"></i><i id="loopspan" hidden></i></div>
+  <output id="where"></output>
+  <div class="seg" id="speed" role="group" aria-label="Speed"><button data-r="0.5">50%</button><button data-r="0.75">75%</button><button data-r="1">100%</button></div>
+  <button id="loop" class="quiet" aria-pressed="false" title="Loop this section. Click one bar, then shift-click another, to loop just those bars">Loop</button>
+</footer>
+
+<dialog id="find"><form method="dialog"><input id="q" type="search" placeholder="Type a symphony or movement" autocomplete="off" aria-label="Search"><button aria-label="Close">Close</button></form><ul id="hits"></ul><p class="fine">Scores from OpenScore Orchestra (CC0). Melody markings from the Hauptstimme project (CC BY-SA 4.0). Engraved with Verovio.</p></dialog>
+<dialog id="recs"><form method="dialog"><h2>Recording</h2><button aria-label="Close">Close</button></form><ul id="reclist"></ul>
+  <form id="add"><input id="link" placeholder="Paste a YouTube link" autocomplete="off" aria-label="YouTube link"><button class="main">Use</button></form><p class="fine" id="linkmsg"></p>
+  <p class="fine"><a id="hunt" target="_blank" rel="noopener">Look for recordings on YouTube</a></p>
+  <label id="partrow" hidden>Part <select id="part"></select></label>
+  <label id="reprow" hidden><input type="checkbox" id="reps" checked> This performance takes the repeats</label>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
