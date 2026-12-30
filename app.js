@@ -161,7 +161,7 @@ function tick(jumped) {
 function cue(raw, p, q) {
   let big = '', small = '', tune = false; const e = view.ev.find(e => e.q > q + 1e-6 && !e.rest), cur = view.ev[Math.max(0, view.idx)];
   if (tapping && !sync.ready) { /* nothing to count yet */ }
-  else if (raw < 0) { const s = Math.ceil(sync.time(0) - clock.now()); if (s <= 5) { big = s; small = 'seconds to the first chord'; } }
+  else if (raw < 0) { const s = Math.ceil(sync.time(0) - clock.now()); if (sync.ready && s <= 5) { big = s; small = 'seconds to the first note'; } }
   else if (raw > perf.len) { big = 'Bravi'; small = `${eng.count} notes`; }
   else if (cur?.rest && e) {
     const bars = perf.bars, i = barIndex(p); let from = cur.q; for (let k = view.idx; k > 0 && view.ev[k - 1].rest; k--) from = view.ev[k - 1].q;
@@ -179,7 +179,7 @@ function openTap() {
 function closeTap() { tapping = false; if (view?.sheet?.isConnected) showFlags(); delete document.body.dataset.tap; $('syncb').setAttribute('aria-pressed', false); $('tapbar').hidden = true; }
 function say(extra) {
   const n = sync.taps.length, set = !!rec.pace; $('late').hidden = $('early').hidden = !sync.ready; $('tap').hidden = set; $('undo').hidden = set || !n; $('over').textContent = set ? 'Reset' : 'Start over'; $('over').hidden = set ? !sync.nudge : !n;
-  $('taph').textContent = extra || (set ? 'Do the notes match the music?' : n ? `Synced at ${n} ${n === 1 ? 'spot' : 'spots'}` : 'Tap the spacebar on the first chord');
+  $('taph').textContent = extra || (set ? 'Do the notes match the music?' : n ? `Synced at ${n} ${n === 1 ? 'spot' : 'spots'}` : 'Tap the spacebar on the first note');
   $('tapt').textContent = nudged ? `Notes moved ${Math.abs(nudged).toFixed(2)} seconds ${nudged < 0 ? 'earlier' : 'later'}.`
     : set ? 'Late means you hear a note before it lights up. Early means it lights up before you hear it.'
     : n ? 'Tap on the downbeat at each blue flag. Skip any you are unsure of.' : 'Then tap at each blue flag as you listen. You only do this once per recording.';
@@ -190,6 +190,10 @@ function flagBars() {
   const n = perf.bars.length, sec = (sync.shapeAt(perf.len) - sync.shapeAt(0)) / n; let step = 1; while (step * sec < 5) step *= 2;
   const starts = sections.map(s => perf.bars.findIndex(b => b.m === s.m)), votes = Array(step).fill(0); starts.forEach(i => i > 0 && votes[i % step]++);
   const off = votes.indexOf(Math.max(...votes)); flags = [0]; for (let i = off || step; i < n; i += step) flags.push(i);
+  if (!SECTIONS[item.id]) return;
+  // Hand-named sections start on real phrases: count each one from its own start, at its own tempo.
+  const at = i => sync.shapeAt(i < n ? perf.bars[i].p : perf.len), cuts = [...new Set([0, ...starts.filter(i => i > 0)])].sort((a, b) => a - b); flags = [];
+  cuts.forEach((a, j) => { const b = cuts[j + 1] ?? n; let s = 1; while (s * (at(b) - at(a)) / (b - a) < 5) s *= 2; for (let i = a; i < b; i += s) if (i === a || at(b) - at(i) > 3) flags.push(i); });
 }
 function showFlags() {
   if (!tapping) return view.flags([]);
@@ -198,7 +202,7 @@ function showFlags() {
 function doTap() {
   if (!playing()) return toggle();
   const t = clock.now(), when = i => sync.time(perf.bars[i].p), first = !sync.taps.length; let k = 0;
-  if (first && rec.end && Math.abs(t - when(0)) > 15) { jump(startAt()); return say('Start with the first chord'); }
+  if (first && rec.end && Math.abs(t - when(0)) > 15) { jump(startAt()); return say('Start with the first note'); }
   if (!first) {
     flags.forEach((i, j) => { if (Math.abs(when(i) - t) < Math.abs(when(flags[k]) - t)) k = j; });
     if (k === lastTap && flags[k + 1] && t - when(flags[k]) > (when(flags[k + 1]) - when(flags[k])) * .4) k++;

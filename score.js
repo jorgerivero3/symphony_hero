@@ -10,7 +10,7 @@ const get = async (url, kind) => {
 };
 
 export async function loadScore(item, partIndex = 0) {
-  const root = BASE + enc(item.path) + '/' + encodeURIComponent(item.file);
+  const root = item.path ? BASE + enc(item.path) + '/' + encodeURIComponent(item.file) : 'scores/' + item.file;
   const [zip, align, notes] = await Promise.all([
     get(root + '.mxl'),
     item.timed ? get(root + '_alignment.csv', 'text').catch(() => null) : null,
@@ -32,11 +32,12 @@ function parseCsv(text) {
   return { head, rows };
 }
 
-// Stretches where the violas carry the main melody, in score quarters.
+// Stretches where the violas carry the main melody, in score quarters. A "violas" column marks them directly,
+// for tunes the violas share with whoever is in the spotlight.
 function leads({ head, rows }, order) {
-  const q = head.indexOf('qstamp'), p = head.indexOf('part_num'), out = [];
+  const q = head.indexOf('qstamp'), p = head.indexOf('part_num'), v = head.indexOf('violas'), out = [];
   rows.forEach((r, i) => {
-    if (+r[p] !== order) return;
+    if (v >= 0 ? r[v] !== '1' : +r[p] !== order) return;
     const a = +r[q], b = rows[i + 1] ? +rows[i + 1][q] : Infinity, last = out.at(-1);
     if (last && last[1] === a) last[1] = b; else out.push([a, b]);
   });

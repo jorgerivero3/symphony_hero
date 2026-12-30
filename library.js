@@ -10,6 +10,9 @@ export const RECORDINGS = {
     { v: 'vvSNPXDzpjo', by: 'New York Philharmonic, Leonard Bernstein', note: 'Album. Already synced', ref: '723385_tstamp', at: 748.66, pace: 0.9935 },
     { v: '_Hpkju-9Iv8', by: 'Concertgebouw Orchestra, Iv\u00e1n Fischer', note: 'Concert film. Tap along once to sync', at: 6, end: 571 },
   ],
+  9101: [
+    { v: 'FTGpL1JPzIc', by: 'London Symphony Orchestra, Sir Antonio Pappano', note: 'Concert film. Tap along once to sync', at: 5, end: 470 },
+  ],
 };
 
 // Movements whose source timings have uneven bars, mostly at soft grace notes: how far, in quarters, to smooth over.
@@ -17,9 +20,10 @@ export const SMOOTH = { 61: 8 };
 
 export const SECTIONS = {
   61: [[1, 'Opening chord'], [3, 'Theme'], [27, 'Countermelody'], [51, 'Violins take over'], [75, 'Full orchestra'], [102, 'A major'], [139, 'Back to minor'], [183, 'Fugato'], [225, 'A major returns'], [248, 'Coda']],
+  9101: [[1, 'Opening'], [6, 'First tune'], [25, 'Brass chords'], [65, 'Second tune'], [89, 'First tune, softly'], [108, 'Waltz'], [156, 'Winding down'], [193, 'The hymn'], [234, 'Woodwinds wake up'], [259, 'First tune returns'], [305, 'Second tune returns'], [348, 'Waltz returns'], [388, 'Hymn in the bass'], [395, 'Race to the end']],
 };
 
-// id, folder, file, composer, work, movement, title, has timings
+// id, folder (none if the score is in this repo's scores folder), file, composer, work, movement, title, has timings
 export const LIBRARY = [
   [1, "Bach,_Johann_Sebastian/B_Minor_Mass,_BWV.232/01", "Bach_BWV.232_01", "Bach", "Mass in B minor, BWV 232", "01", "Kyrie eleison", 0],
   [3, "Bach,_Johann_Sebastian/B_Minor_Mass,_BWV.232/03", "Bach_BWV.232_03", "Bach", "Mass in B minor, BWV 232", "03", "Kyrie eleison", 0],
@@ -110,4 +114,5 @@ export const LIBRARY = [
   [94, "Bruckner,_Anton/Symphony_No.5,_WAB.105/4", "Bruckner_WAB.105_4", "Bruckner", "Symphony No.5, WAB.105", "4", "Adagio - Allegro moderato", 0],
   [9001, "Haydn,_Franz/Symphony_No.104/1", "Haydn_104_1", "Haydn", "Symphony No.104", "1", "Adagio – Allegro", 0],
   [9002, "Schubert,_Franz/Symphony_No.5,_D.485/1", "Schubert_D.485_1", "Schubert", "Symphony No.5, D.485", "1", "Allegro", 0],
+  [9101, null, "holst_jupiter", "Holst", "The Planets, Op.32", "4", "Jupiter, the Bringer of Jollity", 0],
 ].map(([id, path, file, composer, work, mvt, title, timed]) => ({ id, path, file, composer, work, mvt, title, timed }));

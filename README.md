@@ -30,7 +30,8 @@ Click any bar to jump to it. Click one bar, then shift-click another, to loop ju
 
 ## Files
 
-- `library.js`: the 89 movements, the built-in recordings and the section names
+- `library.js`: the 90 movements, the built-in recordings and the section names
+- `scores/`: Jupiter, which is not in the OpenScore Orchestra collection, with hand-made melody marks
 - `score.js`: pulls the viola part out of the full score and works out repeats
 - `band.js`: reads every other part, so the players know their notes and bow strokes
 - `stage.js`: the 3D orchestra
@@ -42,4 +43,4 @@ Syncs, added recordings and settings are saved in your browser.
 
 ## Credits
 
-Scores: OpenScore Orchestra (CC0). Melody markings and performance timings: the Hauptstimme project, https://github.com/MarkGotham/Hauptstimme (annotations CC BY-SA 4.0). Engraving: Verovio (LGPL). Unzipping: fflate (MIT). 3D: three.js (MIT).
+Scores: OpenScore Orchestra (CC0). Melody markings and performance timings: the Hauptstimme project, https://github.com/MarkGotham/Hauptstimme (annotations CC BY-SA 4.0). Jupiter: OpenScore Transcriptions (CC0), https://musescore.com/openscore-transcriptions/scores/5190607, transcribed by Douglas Robb; melody marks made for this app. Engraving: Verovio (LGPL). Unzipping: fflate (MIT). 3D: three.js (MIT).

@@ -128,7 +128,7 @@ export async function createStage(canvas) {
   const TMP = { a: V(0, 0, 0), b: V(0, 0, 0), c: V(0, 0, 0), d: V(0, 0, 0), e: V(0, 0, 0), q: new T.Quaternion(), m: new T.Matrix4(), m2: new T.Matrix4() }, UP = V(0, 1, 0), ONE = V(1, 1, 1);
 
   // Where each kind sits: [from, to] in degrees around the conductor, first row, and how close together.
-  const SEATS = { vn1: [176, 130, 2.5], vn2: [127, 93, 2.7], viola: [90, 57, 2.7], cello: [53, 11, 2.5], bass: [64, 32, 6.75] };
+  const SEATS = { vn1: [176, 130, 2.5], vn2: [127, 93, 2.7], viola: [90, 57, 2.7], cello: [53, 11, 2.5], bass: [64, 32, 6.75], bassWide: [51, 20, 6.75] };
   const rowsFor = big => ({ flute: [0, 6.75, -1], oboe: [0, 6.75, 1], clarinet: [1, 7.95, -1], bassoon: [1, 7.95, 1], horn: [2, 9.15, -1], trumpet: [2, 9.15, 1], trombone: [3, 10.5, 1], tuba: [3, 10.5, 2], timpani: [3, 10.5, 0], keys: big ? [0, 7.2, -8] : [-1, 5.2, 0], harp: [0, 7.2, -9], voice: [3, 11.6, 0] });
 
   function seat(band) {
@@ -138,19 +138,19 @@ export async function createStage(canvas) {
       let key = p.kind; if (key === 'percussion') continue; if (key === 'violin') key = p === firsts[0] || /1|I\b|solo|princ/i.test(p.name) && !/2|II/.test(p.name) ? 'vn1' : 'vn2';
       if (key in need) { need[key]++; strings.push([key, p]); } else { seen[p.kind] = (seen[p.kind] || 0) + 1; list.push({ p, key }); }
     }
+    const groups = {}; list.forEach(x => (groups[x.key] ??= []).push(x.p));
     const at = [], ROWS = rowsFor(big);
     for (const key of Object.keys(need)) {
-      const ps = strings.filter(s => s[0] === key).map(s => s[1]); if (!ps.length) continue; const [a0, a1, r0] = SEATS[key], total = Math.max(ps.length, want[key]), solo = key === 'bass';
+      const ps = strings.filter(s => s[0] === key).map(s => s[1]); if (!ps.length) continue; const [a0, a1, r0] = SEATS[key === 'bass' && groups.oboe?.length > 3 ? 'bassWide' : key], total = Math.max(ps.length, want[key]), solo = key === 'bass';
       let left = solo ? total : Math.ceil(total / 2), r = r0, n = 0;
       while (left > 0) { const span = Math.abs(a1 - a0) * Math.PI / 180, room = Math.max(1, Math.floor(span * r / (solo ? .93 : key === 'cello' ? 1.62 : 1.35))), k = Math.min(room, left);
         for (let i = 0; i < k; i++) { const f = k === 1 ? .5 : (i + .5) / k, a = mix(a0, a1, key === 'vn1' ? 1 - f : f) * Math.PI / 180;
           for (const s of solo ? [0] : [1, -1]) { if (n >= total) break; at.push({ p: ps[Math.min(ps.length - 1, Math.floor(n * ps.length / total))], key, a: a + s * .37 / r, r: r + (s ? 0 : 0), desk: solo || s > 0 ? { a, r } : null, h: solo ? RISE[0][2] : 0 }); n++; } }
         left -= k; r += solo ? 1.2 : 1.32; }
     }
-    const groups = {}; list.forEach(x => (groups[x.key] ??= []).push(x.p));
     for (const [k, ps] of Object.entries(groups)) {
       const [row, r, side] = ROWS[k], h = row < 0 ? 0 : RISE[row][2], gap = k === 'voice' ? .62 : k === 'timpani' ? 1.9 : 1.22, seats = k === 'voice' ? ps.flatMap(p => Array(/solo/i.test(p.name) ? 1 : Math.max(2, Math.round(24 / ps.length))).fill(p)) : ps, n = seats.length;
-      seats.forEach((p, i) => { let off = side === 0 ? (i - (n - 1) / 2) * gap : side < -7 ? (side === -9 ? -4.7 : -6.4) - i * 1.2 : Math.sign(side) * (.66 + i * gap); if (k === 'trombone' || k === 'tuba') off += (groups.timpani ? 1.5 : 0) + (k === 'tuba' ? (groups.trombone?.length || 0) * gap : 0); at.push({ p, key: k, a: Math.PI / 2 - off / r, r: r + (k === 'voice' ? (i % 2) * .5 : 0), h: h + (k === 'voice' ? (i % 2) * .22 : 0), desk: k === 'voice' || k === 'keys' || k === 'timpani' ? null : { a: Math.PI / 2 - off / r, r, one: true } }); });
+      seats.forEach((p, i) => { let off = side === 0 ? (i - (n - 1) / 2) * gap : side < -7 ? -Math.max(4.7, 1.6 + (groups.flute?.length || 0) * 1.22) - (side === -9 ? 0 : (groups.harp?.length || 1) * 1.4 + .3) - i * 1.4 : Math.sign(side) * (.66 + i * gap); if (k === 'trombone' || k === 'tuba') off += (groups.timpani ? 1.5 : 0) + (k === 'tuba' ? (groups.trombone?.length || 0) * gap : 0); at.push({ p, key: k, a: Math.PI / 2 - off / r, r: r + (k === 'voice' ? (i % 2) * .5 : 0), h: h + (k === 'voice' ? (i % 2) * .22 : 0), desk: k === 'voice' || k === 'keys' || k === 'timpani' ? null : { a: Math.PI / 2 - off / r, r, one: true } }); });
     }
     return at;
   }
